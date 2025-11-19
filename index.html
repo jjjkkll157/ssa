@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>前日谈</title>
+    <style>
+/* --- 开场动画样式 --- */
+
+#splash-screen {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background-image: url('https://youke1.picui.cn/s1/2025/11/19/691d6320b2ead.png'); /* 热血校园背景图 */
+    background-size: cover;
+    background-position: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 9999;
+    font-family: 'Noto Serif SC', sans-serif;
+}
+
+.game-title {
+    font-size: 5rem;
+    color: white;
+    text-shadow: 0 0 10px #ff4757, 0 0 20px #ff4757, 0 0 40px #ff4757, 3px 3px 5px rgba(0,0,0,0.5);
+    animation: fadeInDown 1.5s ease-out;
+}
+
+.start-button {
+    margin-top: 40px;
+    padding: 15px 40px;
+    font-size: 2rem;
+    color: white;
+    background: linear-gradient(145deg, #ff4757, #ff6b81);
+    border: 3px solid white;
+    border-radius: 50px;
+    cursor: pointer;
+    font-weight: bold;
+    text-transform: uppercase;
+    box-shadow: 0 5px 20px rgba(255, 71, 87, 0.6);
+    transition: all 0.3s ease;
+    animation: pulse 2s infinite;
+}
+
+.start-button:hover {
+    transform: scale(1.1);
+    box-shadow: 0 8px 30px rgba(255, 71, 87, 0.8);
+}
+
+/* 标题入场动画 */
+@keyframes fadeInDown {
+    from {
+        opacity: 0;
+        transform: translateY(-50px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* 按钮呼吸灯效果 */
+@keyframes pulse {
+    0% { box-shadow: 0 5px 20px rgba(255, 71, 87, 0.6); }
+    50% { box-shadow: 0 5px 35px rgba(255, 107, 129, 1); }
+    100% { box-shadow: 0 5px 20px rgba(255, 71, 87, 0.6); }
+}
+        /* --- 基础设置 --- */
+        * { box-sizing: border-box; touch-action: manipulation; }
+        body {
+            margin: 0; padding: 0;
+            background: #000;
+            font-family: "Microsoft YaHei", "Heiti SC", sans-serif;
+            overflow: hidden;
+            height: 100vh; width: 100vw;
+            user-select: none;
+            -webkit-user-select: none;
+            cursor: pointer; /* 全屏手型 */
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%; height: 100%;
+            max-width: 1280px; margin: 0 auto;
+            background: #111;
+            overflow: hidden;
+        }
+
+        /* --- 背景层 --- */
+        #background {
+            position: absolute;
+            width: 100%; height: 100%;
+            background-size: cover;
+            background-position: center;
+            transition: all 0.5s cubic-bezier(0.25, 0.8, 0.25, 1);
+            z-index: 0;
+            filter: brightness(0.9);
+        }
+        
+        /* 阳光背景 */
+        .bg-heat { background: linear-gradient(to bottom, #2980b9 0%, #6dd5fa 50%, #fdbb2d 100%); } 
+        .bg-roof { background: linear-gradient(to bottom, #3a7bd5, #3a6073); }
+        .bg-battle { background: repeating-linear-gradient(45deg, #c0392b, #c0392b 10px, #e74c3c 10px, #e74c3c 20px); }
+        .bg-sunset { background: linear-gradient(to bottom, #f12711, #f5af19); }
+        .bg-garden { background: linear-gradient(to bottom, #11998e, #38ef7d); }
+        .bg-room { background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%); }
+
+        /* --- 漫画速度线特效 --- */
+        #speed-lines {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, transparent 40%, #fff 150%);
+            opacity: 0;
+            transition: opacity 0.1s;
+            z-index: 1;
+            mix-blend-mode: overlay;
+        }
+        #speed-lines.active { opacity: 0.8; }
+
+        /* --- 单色剪影立绘 --- */
+        #char-layer {
+            position: absolute; bottom: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            display: flex; justify-content: center; align-items: flex-end;
+            z-index: 2;
+        }
+
+        .character {
+            position: absolute;
+            bottom: -50px;
+            width: 280px; height: 600px;
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s, left 0.3s;
+            opacity: 0;
+            display: flex; flex-direction: column; align-items: center;
+            transform-origin: bottom center;
+        }
+
+        .character.active { opacity: 1; bottom: 0; }
+        .character.pop { animation: pop 0.2s; }
+
+        /* 剪影本体 */
+        .silhouette {
+            width: 100%; height: 100%;
+            clip-path: polygon(10% 0, 90% 0, 100% 10%, 100% 100%, 0 100%, 0 10%);
+            display: flex; justify-content: center; padding-top: 80px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+
+        /* 颜文字表情 */
+        .kaomoji {
+            font-size: 50px;
+            font-weight: 900;
+            color: #fff;
+            text-shadow: 4px 4px 0 #000;
+            background: rgba(0,0,0,0.2);
+            padding: 10px;
+            border-radius: 10px;
+            font-family: "Arial", sans-serif;
+            white-space: nowrap;
+        }
+
+        /* 角色配色 */
+        .char-lin .silhouette { background: #FF0033; /* 林晚：鲜红 */ }
+        .char-cat .silhouette { background: #3498DB; /* 晴天：冰冷蓝 */ }
+        
+        /* 小夏配色修正：改成了更亮的粉色，与林晚区分 */
+        .char-cheng .silhouette { background: #FF69B4; /* 小夏：亮粉色 (HotPink) */ }
+
+        /* --- UI 层 --- */
+        #ui-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 10; pointer-events: none;
+        }
+
+        /* 对话框 */
+        #dialogue-box {
+            position: absolute; bottom: 0; left: 0; width: 100%;
+            height: 240px;
+            background: linear-gradient(to right, rgba(0,0,0,0.95), rgba(20,20,20,0.9));
+            border-top: 4px solid #FF0033; 
+            padding: 20px 40px;
+            display: flex; flex-direction: column;
+            pointer-events: none;
+        }
+
+        #name-tag {
+            position: absolute;
+            top: -30px; left: 40px;
+            background: #FF0033;
+            color: #fff;
+            font-size: 28px; font-weight: 900; font-style: italic;
+            padding: 5px 40px;
+            transform: skewX(-20deg);
+            box-shadow: 5px 5px 0 #000;
+            text-shadow: 2px 2px 0 #000;
+        }
+
+        #text-content {
+            color: #fff;
+            font-size: 24px;
+            line-height: 1.6;
+            font-weight: 500;
+            margin-top: 10px;
+            text-shadow: 1px 1px 2px #000;
+        }
+
+        /* 下一页图标 */
+        .next-icon {
+            position: absolute; bottom: 20px; right: 30px;
+            width: 20px; height: 20px;
+            background: #FF0033;
+            animation: rotate 2s infinite linear;
+        }
+
+        /* --- 选项层 --- */
+        #choice-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 20;
+            display: none;
+            flex-direction: column; justify-content: center; align-items: center;
+            pointer-events: auto;
+        }
+
+        .choice-btn {
+            width: 70%; max-width: 800px;
+            padding: 25px; margin: 15px;
+            background: #fff;
+            color: #000;
+            font-size: 22px; font-weight: 900;
+            text-align: center;
+            border: 4px solid #000;
+            box-shadow: 8px 8px 0 #FF0033;
+            transform: skewX(-10deg);
+            transition: transform 0.1s;
+            cursor: pointer;
+        }
+        .choice-btn:active { transform: skewX(-10deg) translate(4px, 4px); box-shadow: 4px 4px 0 #FF0033; }
+
+        /* --- 移动端适配 --- */
+        @media (max-width: 768px) {
+            .character { width: 160px; height: 400px; bottom: -20px; }
+            .character.active { bottom: 0; }
+            .kaomoji { font-size: 30px; }
+            #dialogue-box { height: 200px; padding: 15px 20px; }
+            #text-content { font-size: 18px; }
+            #name-tag { font-size: 20px; top: -25px; left: 20px; }
+            .choice-btn { width: 90%; font-size: 18px; }
+        }
+
+        /* --- 动画关键帧 --- */
+        @keyframes pop { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
+        @keyframes rotate { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @keyframes shake { 0% { transform: translate(0,0); } 25% { transform: translate(-10px, 5px); } 75% { transform: translate(10px, -5px); } 100% { transform: translate(0,0); } }
+        .shaking { animation: shake 0.3s; }
+    </style>
+</head>
+<body>
+<!-- 开场动画容器 -->
+<div id="splash-screen">
+    <h1 class="game-title">前日谈</h1>
+    <button class="start-button" onclick="this.parentElement.style.display='none'; event.stopPropagation();">START</button>
+</div>
+    <div id="game-container">
+        <div id="speed-lines"></div>
+        <div id="background" class="bg-heat"></div>
+        
+        <!-- 立绘层 -->
+        <div id="char-layer">
+            <!-- 林晚 -->
+            <div id="sprite-lin" class="character char-lin" style="left: 20%;">
+                <div class="silhouette">
+                    <div class="kaomoji" id="face-lin">( ∪ ｡ ∪ )</div>
+                </div>
+            </div>
+            <!-- 晴天 -->
+            <div id="sprite-cat" class="character char-cat" style="left: 50%;">
+                <div class="silhouette">
+                    <div class="kaomoji" id="face-cat">( ￣ ^ ￣ )</div>
+                </div>
+            </div>
+            <!-- 小夏 -->
+            <div id="sprite-cheng" class="character char-cheng" style="left: 80%;">
+                <div class="silhouette">
+                    <div class="kaomoji" id="face-cheng">(# `Д´)</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- UI 层 -->
+        <div id="ui-layer">
+            <div id="dialogue-box">
+                <div id="name-tag">前日谈</div>
+                <div id="text-content">点击屏幕开始...</div>
+                <div class="next-icon"></div>
+            </div>
+        </div>
+
+        <!-- 选项层 -->
+        <div id="choice-layer"></div>
+    </div>
+
+    <script>
+        // --- 游戏剧本 ---
+        const script = [
+            // 序章
+            { type: "bg", value: "bg-heat" },
+            { type: "text", name: "旁白", text: "七月，流北市。空气粘稠得像是在燃烧的胶水。" },
+            { type: "text", name: "旁白", text: "在这个不仅看高考成绩，更看拳头硬度的城市里，流北高中屹立在食物链的顶端。" },
+            { type: "text", name: "旁白", text: "这是一个关于猛兽们在“那个人”到来之前，百无聊赖的日常记录。" },
+            
+            // 场景：天台
+            { type: "bg", value: "bg-roof" },
+            { type: "text", name: "旁白", text: "教学楼天台。也就是所谓的“法外之地”。" },
+            
+            // 林晚出场
+            { type: "show", char: "lin", pos: "50%", face: "( ∪ ｡ ∪ )" },
+            { type: "text", name: "林晚", text: "呼……肉……别跑……嘿嘿……" },
+            { type: "text", name: "旁白", text: "被称为“破坏神”的女人——林晚，正以一种违反物理定律的姿势，大字型挂在五楼的天台护栏上。" },
+            { type: "effect", name: "face", char: "lin", face: "( ﹃ )" },
+            { type: "text", name: "旁白", text: "对于这头野兽来说，比起坠楼的风险，似乎梦里的烤肉更具吸引力。" },
+            
+            // 小夏出场
+            { type: "show", char: "lin", pos: "20%", face: "( ﹃ )" },
+            { type: "show", char: "cheng", pos: "80%", face: "(# ﾟ Д ﾟ)" },
+            { type: "text", name: "程小夏", text: "喂！！！那边的野生大型犬！！给我起床！！" },
+            { type: "text", name: "旁白", text: "伴随着高分贝的怒吼，一抹金色的双马尾闯入了画面。“荆棘女王”程小夏，今天也是一副想统治世界却被身高限制了的样子。" },
+            { type: "effect", name: "face", char: "lin", face: "( O . O )" },
+            { type: "text", name: "林晚", text: "（挠屁股）嗯？……啊，是那个很吵的小个子啊。你也来晒太阳吗？" },
+            { type: "effect", name: "face", char: "cheng", face: "( ╬ Ò ‸ Ó )" },
+            { type: "text", name: "程小夏", text: "谁是小个子啊！我是这里的支配者！还有，我今天是来开“深红荆棘”战略会议的！" },
+            { type: "text", name: "程小夏", text: "把你的脏脚从我的“王座”（其实是废弃课桌）上拿开！" },
+            
+            // 冲突点：泡面
+            { type: "effect", name: "face", char: "lin", face: "( ( ( o ) ) )" },
+            { type: "effect", name: "shake" },
+            { type: "text", name: "林晚", text: "等等……这个神圣的味道是……？！" },
+            { type: "text", name: "旁白", text: "林晚的鼻翼疯狂抽动，眼神瞬间从“家养哈士奇”切换成了“流浪地狱犬”。" },
+            { type: "effect", name: "face", char: "lin", face: "( ☆ ω ☆ )" },
+            { type: "text", name: "林晚", text: "限定版……豚骨厚切叉烧面……？！" },
+            { type: "effect", name: "face", char: "cheng", face: "( ; ¬ _ ¬ )" },
+            { type: "text", name: "程小夏", text: "（护食）干、干嘛？这可是我利用深红荆棘的特权才抢到的最后一碗……" },
+            { type: "effect", name: "face", char: "lin", face: "( ✧ ∇ ✧ )" },
+            { type: "text", name: "林晚", text: "呐，小夏。我们是朋友吧？给我吃一口吧？就一口叉烧！我可以用我姐姐花店里的花跟你换！" },
+            { type: "effect", name: "face", char: "cheng", face: "( > ﹏ < )" },
+            { type: "text", name: "程小夏", text: "谁要你的花啊！而且谁跟你是朋友！离我远点！" },
+            
+            // 晴天出场
+            { type: "effect", name: "face", char: "lin", face: "( ? _ ? )" },
+            { type: "effect", name: "face", char: "cheng", face: "( ° 0 ° )" },
+            { type: "bg", value: "bg-roof" },
+            { type: "text", name: "？？？", text: "……吵死了。Мусор（垃圾）。" },
+            { type: "show", char: "lin", pos: "15%", face: "( ? _ ? )" },
+            { type: "show", char: "cheng", pos: "85%", face: "( ; ° Д °)" },
+            { type: "show", char: "cat", pos: "50%", face: "( ￣ ︿ ￣ )" },
+            { type: "text", name: "旁白", text: "空气瞬间凝固。天台的温度骤降至冰点。“暴风雪”卡特琳娜(晴天)，带着一脸没睡醒的起床气登场了。" },
+            { type: "text", name: "卡特琳娜", text: "大中午的，吵什么吵……本来还打算来这休息一下听听歌，一上来就听到你们两个烦人的家伙吵来吵去" },
+            { type: "effect", name: "face", char: "lin", face: "( ＾ ▽ ＾ )" },
+            { type: "text", name: "林晚", text: "哟！你也闻到叉烧味了？" },
+            { type: "effect", name: "face", char: "cat", face: "( ¬ _ ¬ )" },
+            { type: "text", name: "卡特琳娜", text: "别把我和你这种单细胞的生物混为一谈。跟个丧家犬一样天天讨吃的。" },
+            { type: "effect", name: "face", char: "lin", face: "( . . )" },
+            { type: "text", name: "林晚", text: "（打了个哈欠）嗯？有问题吗？关你屁事儿。" },
+            { type: "effect", name: "face", char: "cheng", face: "( / / / )" },
+            { type: "text", name: "程小夏", text: "……虽然我很想问你是吃什么长大的，但我是绝对不会问的！" },
+            
+            // 混战
+            { type: "effect", name: "face", char: "cat", face: "( # ಠ ಠ )" },
+            { type: "text", name: "卡特琳娜", text: "不过……既然都在这里，正好。最近没怎么活动筋骨，关节都生锈了。" },
+            { type: "text", name: "卡特琳娜", text: "把你们两个揍趴下，正好可以当做午睡前的消食运动。" },
+            { type: "effect", name: "face", char: "lin", face: "( ʘ ‿ ʘ )" },
+            { type: "text", name: "林晚", text: "哦豁？有意思。如果不小心打坏了你那张漂亮的脸蛋，可别哭鼻子哦？" },
+            { type: "effect", name: "face", char: "cheng", face: "( > _ < )" },
+            { type: "text", name: "程小夏", text: "喂！不要无视我！还有不要在我的泡面旁边散发斗气！" },
+            { type: "effect", name: "speed", active: true },
+            { type: "text", name: "旁白", text: "气氛一触即发！猛兽们的本能被点燃了！牛顿的棺材板压不住了！" },
+            { type: "effect", name: "face", char: "cheng", face: "( ° A ° )" },
+            { type: "text", name: "程小夏", text: "既然如此……看我的秘技！这可是赌上尊严的——飞天泡面诱导作战！" },
+            { type: "text", name: "旁白", text: "程小夏竟然将手中的至宝高高抛起！" },
+            { type: "effect", name: "face", char: "lin", face: "( ! 0 ! )" },
+            { type: "text", name: "林晚", text: "叉烧大人————！！！" },
+            { type: "effect", name: "face", char: "cat", face: "( ` 皿 ´ )" },
+            { type: "text", name: "卡特琳娜", text: "全是破绽！去死吧！" },
+            { type: "effect", name: "shake" },
+            { type: "effect", name: "speed", active: false },
+            { type: "bg", value: "bg-battle" },
+            { type: "text", name: "旁白", text: "轰——————！！！" },
+            
+            // 事故
+            { type: "text", name: "旁白", text: "……" },
+            { type: "text", name: "旁白", text: "一阵令人尴尬的沉默。" },
+            { type: "show", char: "lin", pos: "50%", face: "( / / • / ω / • / / )" },
+            { type: "hide", char: "cat" },
+            { type: "hide", char: "cheng" },
+            { type: "text", name: "林晚", text: "……啊，真软。" },
+            { type: "text", name: "程小夏（画外音）", text: "唔唔唔！！放开我！！要死人了！！胸部怪物！！" },
+            { type: "text", name: "卡特琳娜（画外音）", text: "林晚！！你的膝盖！！如果我不能生孩子了你要怎么赔我！！！" },
+            { type: "effect", name: "face", char: "lin", face: "( ^ ▽ ^ )" },
+            { type: "text", name: "旁白", text: "这就是流北高中的日常。混乱，暴力，以及……某种莫名的和谐。" },
+
+            // 选项
+            { type: "bg", value: "bg-heat" },
+            { type: "hide", char: "all" },
+            { type: "text", name: "旁白", text: "这场闹剧最终草草收场。那么，在这个燥热的午后，你的视线要追随谁呢？" },
+            { type: "choice", options: [
+                { text: ">> 偷看“暴风雪”卡特琳娜 (反差萌注意)", target: "route_cat" },
+                { text: ">> 观察“破坏神”林晚 (吃播现场)", target: "route_lin" },
+                { text: ">> 尾随“荆棘女王”程小夏 (野心的内幕)", target: "route_cheng" }
+            ]},
+
+            // --- 晴天线 ---
+            { label: "route_cat", type: "bg", value: "bg-garden" },
+            { type: "show", char: "cat", pos: "50%", face: "( / / _ / / )" },
+            { type: "text", name: "旁白", text: "学校后花园。这里是鲜有人知的安静角落。" },
+            { type: "effect", name: "face", char: "cat", face: "( ︶ ︿ ︶ )" },
+            { type: "text", name: "卡特琳娜", text: "……真是倒霉。衣服都皱了。那两个白痴。" },
+            { type: "text", name: "旁白", text: "刚才还杀气腾腾的卡特琳娜，此刻正蹲在草丛边，手里拿着一根不知从哪弄来的狗尾巴草。" },
+            { type: "effect", name: "face", char: "cat", face: "( ◡ ‿ ◡ )" },
+            { type: "text", name: "卡特琳娜", text: "喵~……咪咪……出来吧，我不是坏人哦……" },
+            { type: "text", name: "旁白", text: "一只胖乎乎的橘猫蹭了蹭她的手指。这位“暴风雪”的表情瞬间融化，露出了连最纯情的少女都会自愧不如的微笑。" },
+            { type: "effect", name: "face", char: "cat", face: "( * / ω / * )" },
+            { type: "text", name: "卡特琳娜", text: "嘿嘿……小家伙，中午想吃点啥呀？(≧▽≦)" },
+            { type: "text", name: "卡特琳娜", text: "（自言自语）总感觉打来打去有点厌了，没点什么刺激的东西，要不去找个人谈恋爱吧……" },
+            { type: "effect", name: "face", char: "cat", face: "( ! _ ! )" },
+            { type: "text", name: "卡特琳娜", text: "……谁？！" },
+            { type: "text", name: "旁白", text: "她猛地回头，眼神瞬间恢复了冰冷。但那一瞬间的柔弱，却像烙印一样刻在了空气中。" },
+            { type: "jump", target: "end" },
+
+            // --- 林晚线 ---
+            { label: "route_lin", type: "bg", value: "bg-room" },
+            { type: "show", char: "lin", pos: "50%", face: "( ￣ ～ ￣ )" },
+            { type: "text", name: "旁白", text: "体育器材室。这里充满了汗水和橡胶的味道。" },
+            { type: "effect", name: "face", char: "lin", face: "( ≧ ∇ ≦ )" },
+            { type: "text", name: "林晚", text: "啊呜！咕噜！……哈——！复活了！" },
+            { type: "text", name: "旁白", text: "林晚正盘腿坐在体操垫上，那碗经历了“高空坠物”的泡面，此刻已经连汤都不剩了。" },
+            { type: "effect", name: "face", char: "lin", face: "( - ω - )" },
+            { type: "text", name: "林晚", text: "虽然只有半饱……不，三分饱。但勉强能维持生命体征吧。" },
+            { type: "text", name: "旁白", text: "她毫无形象地向后一倒，背心下摆掀起，露出线条分明的马甲线。在她身上，羞耻心似乎已经消失的差不多了。" },
+            { type: "effect", name: "face", char: "lin", face: "( - . - )" },
+            { type: "text", name: "林晚", text: "好无聊啊……这所学校，就没有更能打的家伙吗？" },
+            { type: "text", name: "林晚", text: "或者……做饭更好吃的家伙？" },
+            { type: "effect", name: "face", char: "lin", face: "( ✧ ω ✧ )" },
+            { type: "text", name: "林晚", text: "决定了！如果遇到那种人，不管是用绳子绑还是用麻袋套，都要把他弄回家给我做饭！" },
+            { type: "effect", name: "face", char: "lin", face: "( ﹃ )" },
+            { type: "text", name: "林晚", text: "嘿嘿……肉……汉堡排……（一秒入睡）" },
+            { type: "jump", target: "end" },
+
+            // --- 小夏线 ---
+            { label: "route_cheng", type: "bg", value: "bg-room" },
+            // 这里已确认修正为 cheng
+            { type: "show", char: "cheng", pos: "50%", face: "( T д T )" },
+            { type: "text", name: "程小夏", text: "呜呜呜……我的叉烧……我的尊严……" },
+            { type: "text", name: "旁白", text: "深红荆棘的基地里。程小夏正对着镜子，拼命地整理自己乱糟糟的双马尾。" },
+            { type: "effect", name: "face", char: "cheng", face: "( # ` Д ´ )" },
+            { type: "text", name: "程小夏", text: "不可原谅！那个野狗！竟然用那种下作的地方攻击我！" },
+            { type: "text", name: "旁白", text: "她在笔记本上疯狂地写着什么，标题是《绝对复仇计划书 v10.0》。" },
+            { type: "effect", name: "face", char: "cheng", face: "( ￣ ^ ￣ )" },
+            { type: "text", name: "程小夏", text: "计划一：买断全校的叉烧泡面。计划二：在林晚的鞋子里放乐高积木……" },
+            { type: "effect", name: "face", char: "cheng", face: "( / / _ / / )" },
+            { type: "text", name: "程小夏", text: "（动作停滞）……唉。我也想变强啊。不是靠手下，也不是靠钱。" },
+            { type: "text", name: "程小夏", text: "（拿出一本言情小说）书上说……恋爱是少女变强的捷径？真的假的？" },
+            { type: "effect", name: "face", char: "cheng", face: "( > / / / < )" },
+            { type: "text", name: "程小夏", text: "如果有那种……能看到我内在其他东西的人……哼……" },
+            { type: "jump", target: "end" },
+
+            // 结局
+            { label: "end", type: "bg", value: "bg-heat" },
+            { type: "hide", char: "all" },
+            { type: "text", name: "旁白", text: "这就是这所学校“最强”们普通的日常。" },
+            { type: "text", name: "旁白", text: "普通地不能再普通。" },
+            { type: "text", name: "旁白", text: "直到——" },
+            { type: "text", name: "系统", text: "【新角色档案载入中……】" },
+            { type: "text", name: "系统", text: "【目标：你，一个平平无奇的转校生】" },
+            { type: "text", name: "旁白", text: "故事，才刚刚开始。" },
+            { type: "text", name: "END", text: "感谢游玩！点击屏幕重置。Made by 易碎品" }
+        ];
+
+        // --- 引擎逻辑 ---
+        let idx = 0;
+        let scriptData = script;
+        
+        document.body.addEventListener("click", handleClick);
+
+        function handleClick(e) {
+            if (e.target.closest("#choice-layer")) return;
+            if (idx >= scriptData.length) {
+                location.reload();
+                return;
+            }
+            const line = scriptData[idx];
+            if (line.type === "choice") return;
+            
+            idx++;
+            if (idx < scriptData.length) {
+                playLine(scriptData[idx]);
+            } else {
+                location.reload();
+            }
+        }
+
+        function playLine(line) {
+            switch(line.type) {
+                case "bg":
+                    document.getElementById("background").className = line.value;
+                    autoNext(); 
+                    break;
+                case "text":
+                    document.getElementById("name-tag").innerText = line.name;
+                    document.getElementById("name-tag").style.background = getNameColor(line.name);
+                    document.getElementById("text-content").innerText = line.text;
+                    break;
+                case "show":
+                    const char = document.getElementById(charMap[line.char]);
+                    char.classList.add("active");
+                    char.style.left = line.pos;
+                    if (line.face) {
+                        document.getElementById("face-" + line.char).innerText = line.face;
+                    }
+                    char.classList.remove("pop");
+                    void char.offsetWidth;
+                    char.classList.add("pop");
+                    autoNext();
+                    break;
+                case "hide":
+                    if (line.char === "all") {
+                        document.querySelectorAll(".character").forEach(c => c.classList.remove("active"));
+                    } else {
+                        document.getElementById(charMap[line.char]).classList.remove("active");
+                    }
+                    autoNext();
+                    break;
+                case "effect":
+                    handleEffect(line);
+                    autoNext();
+                    break;
+                case "choice":
+                    showChoices(line.options);
+                    break;
+                case "jump":
+                    idx = scriptData.findIndex(i => i.label === line.target);
+                    playLine(scriptData[idx]);
+                    break;
+                case "label":
+                    autoNext();
+                    break;
+            }
+        }
+
+        function autoNext() {
+            idx++;
+            if (idx < scriptData.length) {
+                const nextLine = scriptData[idx];
+                if (nextLine.type === "text" || nextLine.type === "choice") {
+                    playLine(nextLine);
+                } else {
+                    playLine(nextLine);
+                }
+            }
+        }
+
+        const charMap = { lin: "sprite-lin", cat: "sprite-cat", cheng: "sprite-cheng" };
+
+        function getNameColor(name) {
+            if (name.includes("林晚")) return "#FF0033";
+            if (name.includes("卡特")) return "#3498DB";
+            if (name.includes("程小夏")) return "#FF69B4"; // HotPink
+            return "#333";
+        }
+
+        function handleEffect(line) {
+            if (line.name === "face") {
+                const el = document.getElementById("face-" + line.char);
+                if (el) el.innerText = line.face;
+            } else if (line.name === "shake") {
+                document.body.classList.add("shaking");
+                setTimeout(() => document.body.classList.remove("shaking"), 300);
+            } else if (line.name === "speed") {
+                const sl = document.getElementById("speed-lines");
+                if (line.active) sl.classList.add("active");
+                else sl.classList.remove("active");
+            }
+        }
+
+        function showChoices(options) {
+            const layer = document.getElementById("choice-layer");
+            layer.innerHTML = "";
+            layer.style.display = "flex";
+            
+            options.forEach(opt => {
+                const btn = document.createElement("div");
+                btn.className = "choice-btn";
+                btn.innerText = opt.text;
+                btn.onclick = (e) => {
+                    e.stopPropagation();
+                    layer.style.display = "none";
+                    idx = scriptData.findIndex(i => i.label === opt.target);
+                    playLine(scriptData[idx]);
+                };
+                layer.appendChild(btn);
+            });
+        }
+
+        window.onload = () => {
+            playLine(scriptData[0]);
+        }
+    </script>
+</body>
+</html>
